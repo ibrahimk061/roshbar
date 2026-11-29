@@ -61,7 +61,7 @@ class SalesReportTest extends TestCase
         $this->spend('150.50');
         $this->spend('400', 'Fruit & bazar');
 
-        $this->actingAs($this->owner)->get('/admin/reports/sales')
+        $this->actingAs($this->owner)->get('/admin/reports')
             ->assertOk()
             ->assertViewHas('r', function ($r) {
                 $this->assertSame(3, $r['orders']);
@@ -74,7 +74,7 @@ class SalesReportTest extends TestCase
                 $this->assertSame(['Cash' => '640.00', 'bKash' => '180.00'], $r['payments']->pluck('amount', 'method')->all());
                 $this->assertSame('550.50', $r['expense_total']);
                 $this->assertSame('809.50', $r['net']);
-                $this->assertSame([['date' => '2026-11-24', 'orders' => 3, 'total' => '1360.00', 'expense' => '550.50', 'net' => '809.50']], $r['days']->all());
+                $this->assertSame([['date' => '2026-11-24', 'orders' => 3, 'total' => '1360.00', 'tax' => '0.00', 'expense' => '550.50', 'net' => '809.50', 'profit' => '809.50']], $r['days']->all());
                 $this->assertSame(['Rafi'], $r['staff']->pluck('name')->all());
 
                 return true;
@@ -115,7 +115,41 @@ class SalesReportTest extends TestCase
 
     public function test_cashier_cannot_see_reports(): void
     {
-        $this->actingAs($this->cashier)->get('/admin/reports/sales')->assertForbidden();
+        $this->actingAs($this->cashier);
+        foreach (['', '/sales', '/expenses', '/profit', '/sales.csv', '/expenses.csv', '/profit.csv'] as $page) {
+            $this->get('/admin/reports'.$page)->assertForbidden();
+        }
+    }
+
+    public function test_sales_expense_and_profit_pages(): void
+    {
+        $this->order('500ml', 2);                                   // 640
+        $this->spend('150.50');
+        $this->spend('400', 'Fruit & bazar');
+
+        $this->actingAs($this->owner);
+        $this->get('/admin/reports/sales')->assertOk()->assertSee('Sales report')->assertSee('640.00')->assertSee('By salesman');
+
+        $this->get('/admin/reports/expenses')->assertOk()->assertSee('Expense report')->assertSee('Fruit &amp; bazar', false)
+            ->assertSee('550.50')->assertViewHas('list', fn ($l) => $l->count() === 2);
+
+        $this->get('/admin/reports/profit')->assertOk()->assertSee('Profit report')
+            ->assertViewHas('r', function ($r) {
+                $this->assertSame('640.00', $r['income']);
+                $this->assertSame('89.50', $r['profit']);
+                $this->assertSame('14.0', $r['margin']);
+
+                return true;
+            })->assertSee('89.50');
+
+        $this->spend('1000');
+        $this->get('/admin/reports/profit')->assertSee('Loss')->assertViewHas('r', fn ($r) => $r['profit'] === '-910.50');
+
+        $csv = $this->get('/admin/reports/expenses.csv?range=today')->assertOk()->streamedContent();
+        $this->assertStringContainsString('"Fruit & bazar"', $csv);
+        $this->assertStringContainsString('Total,,,,,1550.50', $csv);
+        $csv = $this->get('/admin/reports/profit.csv?range=today')->assertOk()->streamedContent();
+        $this->assertStringContainsString('Total,1,640.00,0.00,1550.50,-910.50', $csv);
     }
 
     public function test_cashier_adds_todays_expense_only(): void
