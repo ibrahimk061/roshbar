@@ -24,7 +24,7 @@
         ],
         'VAT & discount' => [
             $field('vat_rate', 'VAT rate (%)', 'Use 0 if you do not charge VAT.', 'type=number step=0.01 min=0 max=100'),
-            $field('cashier_discount_limit', 'Cashier discount limit (%)', 'Cashiers can give up to this much. Manager and owner have no limit.', 'type=number step=0.01 min=0 max=100'),
+            $field('cashier_discount_limit', 'Salesman discount limit (%)', 'Salesmen can give up to this much. Manager and owner have no limit.', 'type=number step=0.01 min=0 max=100'),
         ],
     ];
 @endphp

@@ -2,7 +2,7 @@
 @section('title', 'Staff')
 @section('content')
 <h1 class="h3 fw-bold mb-1">Staff accounts</h1>
-<p class="text-muted">Owner: everything. Manager: POS, menu, messages, settings. Cashier: POS and orders only.</p>
+<p class="text-muted">Owner: everything. Manager: POS, menu, messages, settings. Salesman: makes invoices (POS) and adds expenses only. Can't cancel or change an invoice, and can't edit or delete an expense.</p>
 <div class="jb-card p-3 mb-3">
     <form method="post" action="{{ route('admin.users.store') }}" class="row g-2 align-items-end">
         @csrf
