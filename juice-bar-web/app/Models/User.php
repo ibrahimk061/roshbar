@@ -33,7 +33,7 @@ class User extends Authenticatable
     }
 
     /** Owner: everything. Manager: POS + menu/admin. Cashier: POS + orders only. */
-    public const ROLES = ['owner' => 'Owner', 'manager' => 'Manager', 'cashier' => 'Cashier'];
+    public const ROLES = ['owner' => 'Owner', 'manager' => 'Manager', 'cashier' => 'Salesman'];
 
     public function hasRole(string ...$roles): bool
     {
