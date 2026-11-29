@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Expense;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderPayment;
@@ -55,9 +56,10 @@ class SalesReportService
             ->map(fn ($r) => ['method' => $r->method, 'count' => (int) $r->count, 'amount' => Money::str(Money::of((string) $r->amount))]);
 
         $days = $sold()->groupBy('business_date')
-            ->selectRaw('business_date, COUNT(*) as orders, SUM(grand_total) as total')
+            ->selectRaw('business_date, COUNT(*) as orders, SUM(grand_total) as total, SUM(tax_total) as tax')
             ->orderBy('business_date')->get()
-            ->map(fn ($r) => ['date' => CarbonImmutable::parse($r->business_date)->toDateString(), 'orders' => (int) $r->orders, 'total' => Money::str(Money::of((string) $r->total))]);
+            ->map(fn ($r) => ['date' => CarbonImmutable::parse($r->business_date)->toDateString(), 'orders' => (int) $r->orders,
+                'total' => Money::str(Money::of((string) $r->total)), 'tax' => Money::str(Money::of((string) $r->tax))]);
 
         $staff = $sold()->leftJoin('users', 'users.id', '=', 'orders.user_id')
             ->groupBy('users.name')
@@ -82,13 +84,21 @@ class SalesReportService
         $byDate = $days->keyBy('date');
         $days = collect($byDate->keys())->merge($exDays->keys())->unique()->sort()->values()->map(function ($d) use ($byDate, $exDays) {
             $sales = Money::of($byDate[$d]['total'] ?? '0');
+            $tax = Money::of($byDate[$d]['tax'] ?? '0');
             $spent = $exDays[$d] ?? Money::zero();
 
-            return ['date' => $d, 'orders' => $byDate[$d]['orders'] ?? 0, 'total' => Money::str($sales), 'expense' => Money::str($spent), 'net' => Money::str($sales->minus($spent))];
+            return ['date' => $d, 'orders' => $byDate[$d]['orders'] ?? 0, 'total' => Money::str($sales), 'tax' => Money::str($tax),
+                'expense' => Money::str($spent), 'net' => Money::str($sales->minus($spent)),
+                'profit' => Money::str($sales->minus($tax)->minus($spent))];
         });
 
         $total = Money::of((string) $t->total);
+        $tax = Money::of((string) $t->tax);
         $paid = Money::of((string) $t->paid);
+        // Profit = sales without VAT (VAT goes to the government) minus expenses.
+        // Shop purchases are recorded as expenses, so this is the shop's profit.
+        $income = $total->minus($tax);
+        $profit = $income->minus($expenseTotal);
         $orders = (int) $t->orders;
 
         return [
@@ -112,7 +122,18 @@ class SalesReportService
             'expense_total' => Money::str($expenseTotal),
             // Sales (after discount, incl. VAT) minus expenses. Not a full profit figure.
             'net' => Money::str($total->minus($expenseTotal)),
+            'income' => Money::str($income),
+            'profit' => Money::str($profit),
+            'margin' => $income->isPositive() ? (string) $profit->multipliedBy(100)->dividedBy($income, 1, \Brick\Math\RoundingMode::HalfUp) : null,
         ];
+    }
+
+    /** Every expense in the range, newest first, for the expense report. */
+    public function expenseList(CarbonImmutable $from, CarbonImmutable $to): Collection
+    {
+        return Expense::query()->with(['category', 'method', 'user'])
+            ->whereBetween('expense_date', [$from->format('Y-m-d').' 00:00:00', $to->format('Y-m-d').' 23:59:59'])
+            ->orderByDesc('expense_date')->orderByDesc('id')->get();
     }
 
     /** Named ranges for the quick buttons, in business dates. */

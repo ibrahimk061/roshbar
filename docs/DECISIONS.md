@@ -45,3 +45,5 @@
 5. **Offline conflicts** – Current default: the server's price at sync time is used, and an item removed meanwhile makes the order wait in the offline list for a person. Change if the offline price should win.
 7. **Prefix** – `RB` = Roshbar, assumed final.
 8. **Deploy** – Same cPanel account as the old site? Then the domain's document root moves to `juice-bar-web/public` on switch-over day.
+
+- 2026-11-29: Reports split into All / Sales / Expenses / Profit tabs. Profit = sales without VAT − all expenses (no ingredient costing; market purchases are expenses). Cashier role is shown as "Salesman".

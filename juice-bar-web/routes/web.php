@@ -67,8 +67,13 @@ Route::middleware('auth')->group(function () {
 /* ---------- Admin: owner + manager ---------- */
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:owner,manager'])->group(function () {
     Route::redirect('/', '/admin/products');
+    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('reports/sales', [ReportController::class, 'sales'])->name('reports.sales');
     Route::get('reports/sales.csv', [ReportController::class, 'salesCsv'])->name('reports.sales.csv');
+    Route::get('reports/expenses', [ReportController::class, 'expenses'])->name('reports.expenses');
+    Route::get('reports/expenses.csv', [ReportController::class, 'expensesCsv'])->name('reports.expenses.csv');
+    Route::get('reports/profit', [ReportController::class, 'profit'])->name('reports.profit');
+    Route::get('reports/profit.csv', [ReportController::class, 'profitCsv'])->name('reports.profit.csv');
     Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('addons', AddonController::class)->only(['index', 'store', 'update']);
     Route::resource('products', ProductController::class)->except(['show', 'destroy']);
